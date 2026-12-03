@@ -381,7 +381,7 @@ export default hopeTheme({
     math: {
 
     },
-    tabs: false,
+    tabs: true,
     codeTabs: true,
     linksCheck: {
       dev: true,
