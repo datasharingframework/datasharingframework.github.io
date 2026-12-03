@@ -16,20 +16,97 @@ If you plan to transfer a lot of large files, we recommend a larger FHIR VM disk
 Please make sure to use a CPU with a modern instruction set with crypto acceleration enabled. We saw large performance drops on systems with inadequate hardware.
 
 ### Docker / Docker-Compose
-Both VMs need latest docker and docker compose. For the latest install guide see https://docs.docker.com/engine/install. 
+Both VMs need Docker Engine and the Docker Compose plugin. Select your Linux distribution for the installation steps.
 
-```
-sudo apt-get update
-sudo apt-get install apt-transport-https ca-certificates curl gnupg lsb-release
-curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg
-echo "deb [arch=amd64 signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
-sudo apt-get update
-sudo apt-get install docker-ce docker-ce-cli containerd.io docker-compose-plugin
-sudo systemctl enable docker.service
-sudo systemctl enable containerd.service
+::: tabs#docker-install-distribution
+
+@tab Debian
+
+If you followed an older version of this guide, remove its Docker entry from `/etc/apt/sources.list.d/docker.list` before continuing. On Debian, an entry pointing to `download.docker.com/linux/ubuntu` can cause `apt-get update` to fail.
+
+```bash
+(
+  set -e
+  . /etc/os-release
+  codename=${VERSION_CODENAME:?Unable to determine the Debian release codename}
+  architecture=$(dpkg --print-architecture)
+
+  sudo apt-get update
+  sudo apt-get install ca-certificates curl
+  sudo install -d -m 0755 /etc/apt/keyrings
+  sudo curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+  sudo chmod a+r /etc/apt/keyrings/docker.asc
+  sudo tee /etc/apt/sources.list.d/docker.sources >/dev/null <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/debian
+Suites: $codename
+Components: stable
+Architectures: $architecture
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+  sudo apt-get update
+  sudo apt-get install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+)
 ```
 
-The current version of docker compose is installed with the current docker version.
+@tab:active Ubuntu
+
+If you followed an older version of this guide, remove its Docker entry from `/etc/apt/sources.list.d/docker.list` before adding the new one.
+
+```bash
+(
+  set -e
+  . /etc/os-release
+  codename=${UBUNTU_CODENAME:-${VERSION_CODENAME:?Unable to determine the Ubuntu release codename}}
+  architecture=$(dpkg --print-architecture)
+
+  sudo apt-get update
+  sudo apt-get install ca-certificates curl
+  sudo install -d -m 0755 /etc/apt/keyrings
+  sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  sudo chmod a+r /etc/apt/keyrings/docker.asc
+  sudo tee /etc/apt/sources.list.d/docker.sources >/dev/null <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $codename
+Components: stable
+Architectures: $architecture
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+  sudo apt-get update
+  sudo apt-get install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+)
+```
+
+@tab Fedora
+
+```bash
+sudo dnf install dnf5-plugins &&
+  sudo dnf config-manager addrepo --from-repofile https://download.docker.com/linux/fedora/docker-ce.repo --overwrite &&
+  sudo dnf install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
+
+@tab RHEL
+
+```bash
+sudo dnf install dnf-plugins-core &&
+  sudo dnf config-manager --add-repo https://download.docker.com/linux/rhel/docker-ce.repo &&
+  sudo dnf install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
+
+@tab Other Linux
+
+Follow the [Docker Engine installation guide](https://docs.docker.com/engine/install/) for your distribution and install the Docker Compose plugin.
+
+:::
+
+On systemd hosts, enable and start Docker. Then verify that Docker is running and Compose is available.
+
+```bash
+sudo systemctl enable --now docker.service
+sudo docker version
+docker compose version
+```
 
 ### Client/Server Certificates
 Two Certificates from a list of allowed certificate authorities (see [details about certificates](root-certificates.html)) are needed:
@@ -71,7 +148,19 @@ Here is a quick overview of the expected network setup.
 1. Client Certificate (Certificate _B_)  
     _This certificate will be used as the DSF BPE servers client certificate (client_certificate.pem, client_certificate_private_key.pem) as well as the DSF FHIR servers client certificate (client_certificate.pem, client_certificate_private_key.pem)_
     * Store PEM encoded certificate as `client_certificate.pem`
-    * Store encrypted or not encrypted, PEM encoded private-key as `client_certificate_private_key.pem`
+    * Store the private key in PEM-encoded **PKCS#8** format as `client_certificate_private_key.pem`. The first line is `-----BEGIN PRIVATE KEY-----` for an unencrypted key or `-----BEGIN ENCRYPTED PRIVATE KEY-----` for an encrypted key.
+
+    If your existing PEM key starts with `-----BEGIN RSA PRIVATE KEY-----` or `-----BEGIN EC PRIVATE KEY-----`, convert it to PKCS#8 with OpenSSL. Run one of the following commands, using a separate output file.
+
+    ```sh
+    # Password-protected PKCS#8
+    openssl pkcs8 -topk8 -in existing-key.pem -out client_certificate_private_key.pem -v2 aes-256-cbc
+
+    # Unencrypted PKCS#8
+    openssl pkcs8 -topk8 -in existing-key.pem -out client_certificate_private_key.pem -nocrypt
+    ```
+
+    For the password-protected key, use the output passphrase in the `client_certificate_private_key.pem.password` files described in the FHIR and BPE setup steps below. See the [OpenSSL `pkcs8` documentation](https://docs.openssl.org/3.5/man1/openssl-pkcs8/#examples).
 
 ### DSF FHIR Server
 1. Add Group/User  
@@ -86,7 +175,7 @@ Here is a quick overview of the expected network setup.
     ```
     cd /opt
     wget https://dsf.dev/download/dsf_fhir_{{release.tagUnderscored}}.tar.gz
-    sudo tar --same-owner -zxvf dsf_fhir_{{release.tagUnderscored}}.tar.gz
+    sudo tar --same-owner --numeric-owner -zxvf dsf_fhir_{{release.tagUnderscored}}.tar.gz
     ```
     _The `tar` command will unpack the config files at `/opt/fhir` assuming you changed into the `/opt` directory._
 
@@ -161,7 +250,7 @@ Here is a quick overview of the expected network setup.
     ```
     cd /opt
     wget https://dsf.dev/download/dsf_bpe_{{release.tagUnderscored}}.tar.gz
-    sudo tar --same-owner -zxvf dsf_bpe_{{release.tagUnderscored}}.tar.gz
+    sudo tar --same-owner --numeric-owner -zxvf dsf_bpe_{{release.tagUnderscored}}.tar.gz
     ```
     _The `tar` command will unpack the config files at `/opt/bpe` assuming you changed into the `/opt` directory._
 
