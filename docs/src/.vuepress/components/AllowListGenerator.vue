@@ -34,9 +34,21 @@
           <input v-model="org.endpointUrl" placeholder="https://dsf.hospital.example.org/fhir" />
         </div>
         <div class="form-group">
-          <label>Endpoint Identifier</label>
-          <input v-model="org.endpointIdentifierOverride" :placeholder="deriveEndpointIdentifier(org.endpointUrl)" />
-          <span class="field-hint" v-if="!org.endpointIdentifierOverride && deriveEndpointIdentifier(org.endpointUrl)">Auto-generated from URL: <code>{{ deriveEndpointIdentifier(org.endpointUrl) }}</code></span>
+          <label :for="`endpoint-identifier-${idx}`">Endpoint Identifier</label>
+          <input
+            :id="`endpoint-identifier-${idx}`"
+            v-model="org.endpointIdentifierOverride"
+            :placeholder="deriveEndpointIdentifier(org.endpointUrl)"
+            :aria-describedby="`endpoint-identifier-hint-${idx}`"
+          />
+          <div :id="`endpoint-identifier-hint-${idx}`">
+            <div role="status">
+              <span v-if="org.endpointIdentifierOverride.trim()" class="field-hint field-warning">
+                <strong>Warning.</strong> The manual identifier must exactly match the endpoint identifier configured in the local DSF instance.
+              </span>
+            </div>
+            <span v-if="!org.endpointIdentifierOverride.trim() && deriveEndpointIdentifier(org.endpointUrl)" class="field-hint">Auto-generated from URL: <code>{{ deriveEndpointIdentifier(org.endpointUrl) }}</code></span>
+          </div>
         </div>
         <div class="thumbprints">
           <label>Certificate Thumbprints (SHA-512 hex)</label>
@@ -375,6 +387,10 @@ function downloadJson() {
   display: block;
   margin-top: 0.25rem;
   font-size: 0.8rem;
+}
+
+.field-warning {
+  color: var(--warning-c-text, currentColor);
 }
 
 .field-hint code {
