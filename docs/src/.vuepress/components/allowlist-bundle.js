@@ -6,8 +6,7 @@ const META_TAG = {
 export function deriveEndpointIdentifier(url) {
   if (!url || !url.trim()) return '';
   try {
-    const hostname = new URL(url.trim()).hostname;
-    return hostname ? hostname + '-endpoint' : '';
+    return new URL(url.trim()).hostname;
   } catch {
     return '';
   }

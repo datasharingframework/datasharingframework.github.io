@@ -31,14 +31,14 @@ function validParent(overrides = {}) {
 // deriveEndpointIdentifier
 // =============================================
 describe('deriveEndpointIdentifier', () => {
-  it('extracts hostname and appends -endpoint', () => {
+  it('uses the full hostname as the identifier', () => {
     expect(deriveEndpointIdentifier('https://dsf.hospital.example.org/fhir'))
-      .toBe('dsf.hospital.example.org-endpoint');
+      .toBe('dsf.hospital.example.org');
   });
 
   it('works with plain hostname URL', () => {
     expect(deriveEndpointIdentifier('https://example.org'))
-      .toBe('example.org-endpoint');
+      .toBe('example.org');
   });
 
   it('returns empty string for empty input', () => {
@@ -53,12 +53,12 @@ describe('deriveEndpointIdentifier', () => {
 
   it('handles whitespace around URL', () => {
     expect(deriveEndpointIdentifier('  https://example.org/fhir  '))
-      .toBe('example.org-endpoint');
+      .toBe('example.org');
   });
 
   it('handles URL with port', () => {
     expect(deriveEndpointIdentifier('https://dsf.example.org:8443/fhir'))
-      .toBe('dsf.example.org-endpoint');
+      .toBe('dsf.example.org');
   });
 });
 
@@ -73,17 +73,17 @@ describe('getEndpointIdentifier', () => {
 
   it('derives from URL when no override', () => {
     const org = { endpointUrl: 'https://dsf.example.org/fhir', endpointIdentifierOverride: '' };
-    expect(getEndpointIdentifier(org)).toBe('dsf.example.org-endpoint');
+    expect(getEndpointIdentifier(org)).toBe('dsf.example.org');
   });
 
   it('derives from URL when override is whitespace only', () => {
     const org = { endpointUrl: 'https://dsf.example.org/fhir', endpointIdentifierOverride: '   ' };
-    expect(getEndpointIdentifier(org)).toBe('dsf.example.org-endpoint');
+    expect(getEndpointIdentifier(org)).toBe('dsf.example.org');
   });
 
   it('handles missing override property', () => {
     const org = { endpointUrl: 'https://dsf.example.org/fhir' };
-    expect(getEndpointIdentifier(org)).toBe('dsf.example.org-endpoint');
+    expect(getEndpointIdentifier(org)).toBe('dsf.example.org');
   });
 });
 
@@ -254,7 +254,7 @@ describe('buildEndpoint', () => {
 
   it('derives endpoint identifier from URL', () => {
     const ep = buildEndpoint(validMember(), 'org-uuid');
-    expect(ep.identifier[0].value).toBe('dsf.hospital.example.org-endpoint');
+    expect(ep.identifier[0].value).toBe('dsf.hospital.example.org');
     expect(ep.identifier[0].system).toBe('http://dsf.dev/sid/endpoint-identifier');
   });
 
@@ -453,7 +453,7 @@ describe('generateBundle', () => {
     setup();
     const bundle = generateBundle(validParent(), [validMember()], deterministicUuid);
     expect(bundle.entry[2].request.url).toBe(
-      'Endpoint?identifier=http://dsf.dev/sid/endpoint-identifier|dsf.hospital.example.org-endpoint'
+      'Endpoint?identifier=http://dsf.dev/sid/endpoint-identifier|dsf.hospital.example.org'
     );
   });
 
